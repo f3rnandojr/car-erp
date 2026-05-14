@@ -1,0 +1,721 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Reserva de Veículo</title>
+<link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Syne:wght@400;600;700;800&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #0f0f11;
+    --surface: #18181c;
+    --surface2: #22222a;
+    --border: #2e2e38;
+    --accent: #c8f04a;
+    --accent-dim: #9ab833;
+    --text: #f0f0ee;
+    --muted: #7a7a88;
+    --danger: #ff5f57;
+    --warning: #ffbd2e;
+    --success: #28c840;
+    --radius: 10px;
+    --font-head: 'Syne', sans-serif;
+    --font-mono: 'DM Mono', monospace;
+  }
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  body { background: var(--bg); color: var(--text); font-family: var(--font-mono); min-height: 100vh; }
+
+  /* LAYOUT */
+  .app { display: grid; grid-template-columns: 220px 1fr; min-height: 100vh; }
+  
+  /* SIDEBAR */
+  .sidebar {
+    background: var(--surface);
+    border-right: 1px solid var(--border);
+    padding: 28px 20px;
+    display: flex; flex-direction: column; gap: 6px;
+    position: sticky; top: 0; height: 100vh; overflow-y: auto;
+  }
+  .logo {
+    font-family: var(--font-head);
+    font-size: 18px; font-weight: 800;
+    color: var(--accent);
+    letter-spacing: -0.5px;
+    margin-bottom: 24px;
+    line-height: 1.2;
+  }
+  .logo span { color: var(--muted); font-weight: 400; font-size: 11px; display: block; letter-spacing: 0.5px; margin-top: 2px; }
+  .nav-btn {
+    background: none; border: none; cursor: pointer;
+    color: var(--muted); font-family: var(--font-mono); font-size: 12px;
+    padding: 10px 12px; border-radius: var(--radius);
+    text-align: left; transition: all .15s;
+    display: flex; align-items: center; gap: 10px;
+  }
+  .nav-btn:hover { background: var(--surface2); color: var(--text); }
+  .nav-btn.active { background: var(--accent); color: #0f0f11; font-weight: 500; }
+  .nav-btn .icon { font-size: 15px; }
+  .nav-divider { height: 1px; background: var(--border); margin: 8px 0; }
+
+  /* STATUS BADGE SIDEBAR */
+  .car-status {
+    margin-top: auto; padding: 14px; border-radius: var(--radius);
+    border: 1px solid var(--border); background: var(--surface2);
+  }
+  .car-status .label { font-size: 10px; color: var(--muted); text-transform: uppercase; letter-spacing: 1px; margin-bottom: 6px; }
+  .car-status .status-dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 6px; }
+  .car-status .status-text { font-size: 13px; font-weight: 500; }
+
+  /* MAIN */
+  .main { padding: 36px 40px; overflow-y: auto; }
+  .page { display: none; }
+  .page.active { display: block; }
+
+  /* PAGE HEADERS */
+  .page-title {
+    font-family: var(--font-head); font-size: 28px; font-weight: 800;
+    letter-spacing: -0.5px; margin-bottom: 6px;
+  }
+  .page-sub { color: var(--muted); font-size: 12px; margin-bottom: 32px; }
+
+  /* CARDS */
+  .card {
+    background: var(--surface); border: 1px solid var(--border);
+    border-radius: var(--radius); padding: 24px;
+    margin-bottom: 20px;
+  }
+  .card-title { font-family: var(--font-head); font-size: 14px; font-weight: 700; margin-bottom: 18px; color: var(--accent); text-transform: uppercase; letter-spacing: 1px; }
+
+  /* FORM */
+  .form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+  .form-grid.full { grid-template-columns: 1fr; }
+  .field { display: flex; flex-direction: column; gap: 6px; }
+  .field label { font-size: 11px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.8px; }
+  .field input, .field textarea, .field select {
+    background: var(--surface2); border: 1px solid var(--border);
+    border-radius: 6px; padding: 10px 12px;
+    color: var(--text); font-family: var(--font-mono); font-size: 13px;
+    outline: none; transition: border-color .15s;
+  }
+  .field input:focus, .field textarea:focus { border-color: var(--accent); }
+  .field textarea { resize: vertical; min-height: 72px; }
+
+  /* AVAILABILITY INDICATOR */
+  .avail-bar {
+    height: 3px; border-radius: 2px; margin-top: 8px;
+    transition: background .3s;
+  }
+  .avail-bar.checking { background: var(--warning); }
+  .avail-bar.ok { background: var(--success); }
+  .avail-bar.conflict { background: var(--danger); }
+  .avail-msg { font-size: 11px; margin-top: 6px; min-height: 16px; }
+  .avail-msg.ok { color: var(--success); }
+  .avail-msg.conflict { color: var(--danger); }
+
+  /* BUTTONS */
+  .btn {
+    padding: 11px 22px; border-radius: var(--radius); border: none;
+    cursor: pointer; font-family: var(--font-mono); font-size: 13px; font-weight: 500;
+    transition: all .15s; display: inline-flex; align-items: center; gap: 8px;
+  }
+  .btn-primary { background: var(--accent); color: #0f0f11; }
+  .btn-primary:hover { background: var(--accent-dim); }
+  .btn-primary:disabled { opacity: .4; cursor: not-allowed; }
+  .btn-danger { background: transparent; border: 1px solid var(--danger); color: var(--danger); }
+  .btn-danger:hover { background: var(--danger); color: #fff; }
+  .btn-ghost { background: var(--surface2); color: var(--text); border: 1px solid var(--border); }
+  .btn-ghost:hover { border-color: var(--accent); color: var(--accent); }
+  .btn-sm { padding: 6px 14px; font-size: 11px; }
+
+  /* CALENDAR */
+  .cal-nav { display: flex; align-items: center; gap: 16px; margin-bottom: 20px; }
+  .cal-nav button { background: var(--surface2); border: 1px solid var(--border); color: var(--text); padding: 6px 14px; border-radius: 6px; cursor: pointer; font-family: var(--font-mono); font-size: 12px; }
+  .cal-nav button:hover { border-color: var(--accent); color: var(--accent); }
+  .cal-month { font-family: var(--font-head); font-size: 18px; font-weight: 700; }
+  .cal-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; }
+  .cal-header { text-align: center; font-size: 10px; color: var(--muted); padding: 6px 0; text-transform: uppercase; letter-spacing: 0.8px; }
+  .cal-day {
+    min-height: 80px; border-radius: 8px; padding: 8px;
+    border: 1px solid var(--border); background: var(--surface);
+    position: relative; font-size: 12px;
+  }
+  .cal-day.other-month { opacity: .3; }
+  .cal-day.today { border-color: var(--accent); }
+  .cal-day .day-num { font-size: 11px; color: var(--muted); margin-bottom: 4px; font-weight: 500; }
+  .cal-day.today .day-num { color: var(--accent); }
+  .cal-event {
+    background: var(--accent); color: #0f0f11;
+    border-radius: 4px; padding: 2px 6px; font-size: 10px;
+    margin-bottom: 2px; cursor: pointer; font-weight: 500;
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    transition: opacity .1s;
+  }
+  .cal-event:hover { opacity: .8; }
+  .cal-legend { display: flex; align-items: center; gap: 6px; font-size: 11px; color: var(--muted); margin-top: 12px; }
+  .cal-legend span { width: 10px; height: 10px; border-radius: 2px; background: var(--accent); display: inline-block; }
+
+  /* RESERVATION LIST */
+  .res-list { display: flex; flex-direction: column; gap: 12px; }
+  .res-item {
+    background: var(--surface); border: 1px solid var(--border);
+    border-radius: var(--radius); padding: 18px 20px;
+    display: grid; grid-template-columns: 1fr auto;
+    align-items: center; gap: 16px;
+    transition: border-color .15s;
+  }
+  .res-item:hover { border-color: var(--border); }
+  .res-item.active-res { border-left: 3px solid var(--accent); }
+  .res-name { font-family: var(--font-head); font-size: 15px; font-weight: 700; margin-bottom: 4px; }
+  .res-dt { font-size: 11px; color: var(--muted); }
+  .res-dest { font-size: 12px; color: var(--text); margin-top: 4px; }
+  .badge {
+    padding: 3px 10px; border-radius: 20px; font-size: 10px; font-weight: 500;
+    text-transform: uppercase; letter-spacing: 0.5px;
+  }
+  .badge-active { background: rgba(200,240,74,.15); color: var(--accent); border: 1px solid rgba(200,240,74,.3); }
+  .badge-closed { background: rgba(122,122,136,.1); color: var(--muted); border: 1px solid var(--border); }
+  .badge-cancelled { background: rgba(255,95,87,.1); color: var(--danger); border: 1px solid rgba(255,95,87,.3); }
+  .res-actions { display: flex; gap: 8px; margin-top: 10px; }
+
+  /* HISTORY TABLE */
+  .hist-table { width: 100%; border-collapse: collapse; font-size: 12px; }
+  .hist-table th { text-align: left; padding: 10px 12px; border-bottom: 1px solid var(--border); color: var(--muted); font-size: 10px; text-transform: uppercase; letter-spacing: 0.8px; font-weight: 500; }
+  .hist-table td { padding: 12px 12px; border-bottom: 1px solid var(--border); color: var(--text); }
+  .hist-table tr:last-child td { border-bottom: none; }
+  .hist-table tr:hover td { background: var(--surface2); }
+
+  /* MODAL */
+  .modal-overlay {
+    position: fixed; inset: 0; background: rgba(0,0,0,.7);
+    display: flex; align-items: center; justify-content: center;
+    z-index: 100; backdrop-filter: blur(4px);
+    opacity: 0; pointer-events: none; transition: opacity .2s;
+  }
+  .modal-overlay.open { opacity: 1; pointer-events: all; }
+  .modal {
+    background: var(--surface); border: 1px solid var(--border);
+    border-radius: 14px; padding: 32px; width: 440px; max-width: 95vw;
+    transform: translateY(12px); transition: transform .2s;
+  }
+  .modal-overlay.open .modal { transform: translateY(0); }
+  .modal-title { font-family: var(--font-head); font-size: 18px; font-weight: 700; margin-bottom: 20px; }
+  .modal-actions { display: flex; gap: 10px; margin-top: 24px; justify-content: flex-end; }
+
+  /* TOAST */
+  .toast {
+    position: fixed; bottom: 28px; right: 28px;
+    background: var(--surface); border: 1px solid var(--border);
+    padding: 14px 20px; border-radius: var(--radius);
+    font-size: 13px; z-index: 200; max-width: 360px;
+    transform: translateY(80px); opacity: 0; transition: all .25s;
+    display: flex; align-items: center; gap: 10px;
+  }
+  .toast.show { transform: translateY(0); opacity: 1; }
+  .toast.success { border-color: var(--success); }
+  .toast.error { border-color: var(--danger); }
+  .toast-dot { width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0; }
+  .toast.success .toast-dot { background: var(--success); }
+  .toast.error .toast-dot { background: var(--danger); }
+
+  /* STATS ROW */
+  .stats-row { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; margin-bottom: 28px; }
+  .stat-card {
+    background: var(--surface); border: 1px solid var(--border);
+    border-radius: var(--radius); padding: 20px;
+  }
+  .stat-label { font-size: 10px; color: var(--muted); text-transform: uppercase; letter-spacing: 1px; margin-bottom: 8px; }
+  .stat-value { font-family: var(--font-head); font-size: 28px; font-weight: 800; color: var(--accent); }
+
+  /* EMPTY STATE */
+  .empty { text-align: center; padding: 60px 20px; color: var(--muted); }
+  .empty-icon { font-size: 36px; margin-bottom: 12px; }
+  .empty p { font-size: 13px; }
+
+  /* CLOSE MODAL */
+  .km-field { margin-top: 16px; }
+
+  @media (max-width: 700px) {
+    .app { grid-template-columns: 1fr; }
+    .sidebar { height: auto; position: static; flex-direction: row; flex-wrap: wrap; padding: 14px; }
+    .logo { width: 100%; }
+    .car-status { display: none; }
+    .main { padding: 20px 16px; }
+    .form-grid { grid-template-columns: 1fr; }
+    .stats-row { grid-template-columns: 1fr; }
+  }
+</style>
+</head>
+<body>
+<div class="app">
+
+  <!-- SIDEBAR -->
+  <aside class="sidebar">
+    <div class="logo">🚗 Frota<span>GESTÃO DE VEÍCULO</span></div>
+
+    <button class="nav-btn active" onclick="showPage('calendar')" id="nav-calendar">
+      <span class="icon">📅</span> Calendário
+    </button>
+    <button class="nav-btn" onclick="showPage('reserve')" id="nav-reserve">
+      <span class="icon">➕</span> Nova Reserva
+    </button>
+    <div class="nav-divider"></div>
+    <button class="nav-btn" onclick="showPage('active')" id="nav-active">
+      <span class="icon">🔑</span> Ativas
+    </button>
+    <button class="nav-btn" onclick="showPage('history')" id="nav-history">
+      <span class="icon">📋</span> Histórico
+    </button>
+
+    <div class="car-status">
+      <div class="label">Status do carro</div>
+      <div id="sidebar-status" style="display:flex;align-items:center">
+        <span class="status-dot" id="status-dot" style="background:var(--muted)"></span>
+        <span class="status-text" id="status-text">Carregando…</span>
+      </div>
+    </div>
+  </aside>
+
+  <!-- MAIN -->
+  <main class="main">
+
+    <!-- CALENDAR PAGE -->
+    <div class="page active" id="page-calendar">
+      <div class="page-title">Calendário</div>
+      <div class="page-sub">Visualize todas as reservas do mês</div>
+
+      <div class="cal-nav">
+        <button onclick="changeMonth(-1)">← Anterior</button>
+        <span class="cal-month" id="cal-title"></span>
+        <button onclick="changeMonth(1)">Próximo →</button>
+      </div>
+
+      <div class="cal-grid" id="cal-grid"></div>
+      <div class="cal-legend"><span></span> Reserva ativa</div>
+    </div>
+
+    <!-- RESERVE PAGE -->
+    <div class="page" id="page-reserve">
+      <div class="page-title">Nova Reserva</div>
+      <div class="page-sub">Preencha os dados e confira a disponibilidade antes de confirmar</div>
+
+      <div class="card">
+        <div class="card-title">Dados da Reserva</div>
+        <div class="form-grid" style="margin-bottom:16px">
+          <div class="field">
+            <label>Seu nome *</label>
+            <input type="text" id="r-name" placeholder="Ex: João Silva" oninput="resetAvail()">
+          </div>
+          <div class="field">
+            <label>Destino</label>
+            <input type="text" id="r-dest" placeholder="Ex: Cliente, aeroporto…">
+          </div>
+          <div class="field">
+            <label>Saída *</label>
+            <input type="datetime-local" id="r-start" oninput="checkAvail()">
+          </div>
+          <div class="field">
+            <label>Devolução prevista *</label>
+            <input type="datetime-local" id="r-end" oninput="checkAvail()">
+          </div>
+        </div>
+        <div class="avail-bar" id="avail-bar"></div>
+        <div class="avail-msg" id="avail-msg"></div>
+
+        <div class="field" style="margin-top:16px">
+          <label>Observações</label>
+          <textarea id="r-notes" placeholder="Informações adicionais…"></textarea>
+        </div>
+
+        <div style="margin-top:20px">
+          <button class="btn btn-primary" onclick="createReservation()" id="btn-reserve" disabled>
+            ✓ Confirmar Reserva
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- ACTIVE PAGE -->
+    <div class="page" id="page-active">
+      <div class="page-title">Reservas Ativas</div>
+      <div class="page-sub">Reservas em andamento ou agendadas</div>
+      <div class="res-list" id="active-list"></div>
+    </div>
+
+    <!-- HISTORY PAGE -->
+    <div class="page" id="page-history">
+      <div class="page-title">Histórico de Uso</div>
+      <div class="page-sub">Registro completo de todas as utilizações do veículo</div>
+
+      <div class="stats-row" id="stats-row"></div>
+
+      <div class="card" style="padding:0;overflow:hidden">
+        <table class="hist-table">
+          <thead>
+            <tr>
+              <th>Funcionário</th>
+              <th>Saída</th>
+              <th>Devolução</th>
+              <th>Destino</th>
+              <th>KM</th>
+              <th>Status</th>
+            </tr>
+          </thead>
+          <tbody id="hist-body"></tbody>
+        </table>
+      </div>
+    </div>
+
+  </main>
+</div>
+
+<!-- MODAL ENCERRAR -->
+<div class="modal-overlay" id="close-modal">
+  <div class="modal">
+    <div class="modal-title">Encerrar Reserva</div>
+    <p style="font-size:13px;color:var(--muted);margin-bottom:16px">Confirme a devolução do veículo.</p>
+    <div class="field km-field">
+      <label>KM percorrido (opcional)</label>
+      <input type="number" id="close-km" placeholder="Ex: 120" min="0">
+    </div>
+    <div class="field" style="margin-top:12px">
+      <label>Observações finais</label>
+      <textarea id="close-notes" placeholder="Condições do veículo, ocorrências…"></textarea>
+    </div>
+    <div class="modal-actions">
+      <button class="btn btn-ghost" onclick="closeModal('close-modal')">Cancelar</button>
+      <button class="btn btn-primary" onclick="submitClose()">✓ Encerrar</button>
+    </div>
+  </div>
+</div>
+
+<!-- MODAL DETALHES -->
+<div class="modal-overlay" id="detail-modal">
+  <div class="modal">
+    <div class="modal-title" id="detail-name"></div>
+    <div id="detail-body" style="font-size:13px;line-height:1.9;color:var(--muted)"></div>
+    <div class="modal-actions">
+      <button class="btn btn-ghost" onclick="closeModal('detail-modal')">Fechar</button>
+    </div>
+  </div>
+</div>
+
+<!-- TOAST -->
+<div class="toast" id="toast">
+  <span class="toast-dot"></span>
+  <span id="toast-msg"></span>
+</div>
+
+<script>
+const API = '';
+let currentRes = null;
+let calYear, calMonth;
+
+// ── NAVIGATION ────────────────────────────────────────────────────────────
+function showPage(name) {
+  document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+  document.querySelectorAll('.nav-btn').forEach(b => b.classList.remove('active'));
+  document.getElementById('page-' + name).classList.add('active');
+  document.getElementById('nav-' + name).classList.add('active');
+  if (name === 'calendar') loadCalendar();
+  if (name === 'active') loadActive();
+  if (name === 'history') loadHistory();
+}
+
+// ── TOAST ─────────────────────────────────────────────────────────────────
+function toast(msg, type = 'success') {
+  const el = document.getElementById('toast');
+  el.className = 'toast ' + type;
+  document.getElementById('toast-msg').textContent = msg;
+  el.classList.add('show');
+  setTimeout(() => el.classList.remove('show'), 3500);
+}
+
+// ── MODAL ─────────────────────────────────────────────────────────────────
+function openModal(id) { document.getElementById(id).classList.add('open'); }
+function closeModal(id) { document.getElementById(id).classList.remove('open'); }
+
+// ── SIDEBAR STATUS ────────────────────────────────────────────────────────
+async function refreshStatus() {
+  try {
+    const now = new Date();
+    const s = now.toISOString();
+    const e = new Date(now.getTime() + 60000).toISOString();
+    const r = await fetch(`${API}/api/check?start=${s}&end=${e}`);
+    const data = await r.json();
+    const dot = document.getElementById('status-dot');
+    const txt = document.getElementById('status-text');
+    if (data.available) {
+      dot.style.background = 'var(--success)';
+      txt.textContent = 'Disponível';
+    } else {
+      dot.style.background = 'var(--danger)';
+      txt.textContent = 'Em uso';
+    }
+  } catch { }
+}
+
+// ── CALENDAR ──────────────────────────────────────────────────────────────
+const MONTHS = ['Janeiro','Fevereiro','Março','Abril','Maio','Junho','Julho','Agosto','Setembro','Outubro','Novembro','Dezembro'];
+const DAYS = ['Dom','Seg','Ter','Qua','Qui','Sex','Sáb'];
+
+function initCalendar() {
+  const n = new Date();
+  calYear = n.getFullYear(); calMonth = n.getMonth() + 1;
+}
+
+function changeMonth(d) {
+  calMonth += d;
+  if (calMonth > 12) { calMonth = 1; calYear++; }
+  if (calMonth < 1) { calMonth = 12; calYear--; }
+  loadCalendar();
+}
+
+async function loadCalendar() {
+  document.getElementById('cal-title').textContent = `${MONTHS[calMonth-1]} ${calYear}`;
+  const r = await fetch(`${API}/api/reservations/calendar?year=${calYear}&month=${calMonth}`);
+  const events = await r.json();
+
+  const grid = document.getElementById('cal-grid');
+  grid.innerHTML = DAYS.map(d => `<div class="cal-header">${d}</div>`).join('');
+
+  const first = new Date(calYear, calMonth - 1, 1).getDay();
+  const daysInMonth = new Date(calYear, calMonth, 0).getDate();
+  const today = new Date();
+
+  // prev month padding
+  const prevDays = new Date(calYear, calMonth - 1, 0).getDate();
+  for (let i = first - 1; i >= 0; i--) {
+    grid.innerHTML += `<div class="cal-day other-month"><div class="day-num">${prevDays - i}</div></div>`;
+  }
+
+  for (let day = 1; day <= daysInMonth; day++) {
+    const isToday = today.getFullYear() === calYear && today.getMonth() + 1 === calMonth && today.getDate() === day;
+    const dayStart = new Date(calYear, calMonth - 1, day);
+    const dayEnd = new Date(calYear, calMonth - 1, day, 23, 59, 59);
+
+    const dayEvents = events.filter(e => {
+      const es = new Date(e.start_dt);
+      const ee = new Date(e.end_dt);
+      return es <= dayEnd && ee >= dayStart;
+    });
+
+    const evHtml = dayEvents.map(e =>
+      `<div class="cal-event" onclick="showDetail('${e.id}')" title="${e.employee_name}">${e.employee_name.split(' ')[0]}</div>`
+    ).join('');
+
+    grid.innerHTML += `<div class="cal-day${isToday ? ' today' : ''}">
+      <div class="day-num">${day}</div>
+      ${evHtml}
+    </div>`;
+  }
+
+  // next month padding
+  const total = first + daysInMonth;
+  const remaining = 7 - (total % 7);
+  if (remaining < 7) {
+    for (let i = 1; i <= remaining; i++) {
+      grid.innerHTML += `<div class="cal-day other-month"><div class="day-num">${i}</div></div>`;
+    }
+  }
+}
+
+// ── AVAILABILITY CHECK ────────────────────────────────────────────────────
+let availTimer = null;
+let availOk = false;
+
+function resetAvail() {
+  document.getElementById('avail-bar').className = 'avail-bar';
+  document.getElementById('avail-msg').textContent = '';
+  document.getElementById('btn-reserve').disabled = true;
+  availOk = false;
+}
+
+function checkAvail() {
+  const s = document.getElementById('r-start').value;
+  const e = document.getElementById('r-end').value;
+  if (!s || !e) return;
+  if (new Date(e) <= new Date(s)) {
+    document.getElementById('avail-msg').className = 'avail-msg conflict';
+    document.getElementById('avail-msg').textContent = '⚠ A devolução deve ser após a saída.';
+    document.getElementById('avail-bar').className = 'avail-bar conflict';
+    document.getElementById('btn-reserve').disabled = true;
+    return;
+  }
+  clearTimeout(availTimer);
+  document.getElementById('avail-bar').className = 'avail-bar checking';
+  document.getElementById('avail-msg').className = 'avail-msg';
+  document.getElementById('avail-msg').textContent = 'Verificando…';
+  availTimer = setTimeout(async () => {
+    try {
+      const r = await fetch(`${API}/api/check?start=${s}&end=${e}`);
+      const data = await r.json();
+      if (data.available) {
+        document.getElementById('avail-bar').className = 'avail-bar ok';
+        document.getElementById('avail-msg').className = 'avail-msg ok';
+        document.getElementById('avail-msg').textContent = '✓ Carro disponível nesse período!';
+        document.getElementById('btn-reserve').disabled = false;
+        availOk = true;
+      } else {
+        const cs = new Date(data.conflict.start).toLocaleString('pt-BR');
+        const ce = new Date(data.conflict.end).toLocaleString('pt-BR');
+        document.getElementById('avail-bar').className = 'avail-bar conflict';
+        document.getElementById('avail-msg').className = 'avail-msg conflict';
+        document.getElementById('avail-msg').textContent = `✗ Reservado por ${data.conflict.employee} (${cs} – ${ce})`;
+        document.getElementById('btn-reserve').disabled = true;
+        availOk = false;
+      }
+    } catch {
+      document.getElementById('avail-msg').textContent = 'Erro ao verificar.';
+    }
+  }, 600);
+}
+
+async function createReservation() {
+  const name = document.getElementById('r-name').value.trim();
+  if (!name) { toast('Informe seu nome.', 'error'); return; }
+  const body = {
+    employee_name: name,
+    start_dt: document.getElementById('r-start').value,
+    end_dt: document.getElementById('r-end').value,
+    destination: document.getElementById('r-dest').value,
+    notes: document.getElementById('r-notes').value,
+  };
+  try {
+    const r = await fetch(`${API}/api/reservations`, {
+      method: 'POST', headers: {'Content-Type':'application/json'},
+      body: JSON.stringify(body)
+    });
+    if (!r.ok) {
+      const err = await r.json();
+      toast(err.detail || 'Erro ao criar reserva.', 'error'); return;
+    }
+    toast('Reserva criada com sucesso!');
+    document.getElementById('r-name').value = '';
+    document.getElementById('r-start').value = '';
+    document.getElementById('r-end').value = '';
+    document.getElementById('r-dest').value = '';
+    document.getElementById('r-notes').value = '';
+    resetAvail();
+    showPage('calendar');
+    refreshStatus();
+  } catch { toast('Erro de conexão.', 'error'); }
+}
+
+// ── ACTIVE ────────────────────────────────────────────────────────────────
+async function loadActive() {
+  const r = await fetch(`${API}/api/reservations?status=active`);
+  const data = await r.json();
+  const list = document.getElementById('active-list');
+  if (!data.length) {
+    list.innerHTML = `<div class="empty"><div class="empty-icon">🟢</div><p>Nenhuma reserva ativa no momento.</p></div>`;
+    return;
+  }
+  list.innerHTML = data.map(res => {
+    const s = new Date(res.start_dt).toLocaleString('pt-BR');
+    const e = new Date(res.end_dt).toLocaleString('pt-BR');
+    return `<div class="res-item active-res">
+      <div>
+        <div class="res-name">${res.employee_name}</div>
+        <div class="res-dt">📅 ${s} → ${e}</div>
+        ${res.destination ? `<div class="res-dest">📍 ${res.destination}</div>` : ''}
+        <div class="res-actions">
+          <button class="btn btn-ghost btn-sm" onclick="openCloseModal('${res.id}')">✓ Encerrar</button>
+          <button class="btn btn-danger btn-sm" onclick="cancelRes('${res.id}')">✗ Cancelar</button>
+        </div>
+      </div>
+      <span class="badge badge-active">Ativa</span>
+    </div>`;
+  }).join('');
+}
+
+function openCloseModal(id) {
+  currentRes = id;
+  document.getElementById('close-km').value = '';
+  document.getElementById('close-notes').value = '';
+  openModal('close-modal');
+}
+
+async function submitClose() {
+  const km = document.getElementById('close-km').value;
+  const notes = document.getElementById('close-notes').value;
+  try {
+    const r = await fetch(`${API}/api/reservations/${currentRes}/close`, {
+      method: 'PATCH', headers: {'Content-Type':'application/json'},
+      body: JSON.stringify({ km_driven: km ? parseFloat(km) : null, notes })
+    });
+    if (!r.ok) { toast('Erro ao encerrar.', 'error'); return; }
+    toast('Reserva encerrada!');
+    closeModal('close-modal');
+    loadActive();
+    refreshStatus();
+  } catch { toast('Erro de conexão.', 'error'); }
+}
+
+async function cancelRes(id) {
+  if (!confirm('Cancelar esta reserva?')) return;
+  const r = await fetch(`${API}/api/reservations/${id}`, { method: 'DELETE' });
+  if (r.ok) { toast('Reserva cancelada.'); loadActive(); refreshStatus(); }
+  else toast('Erro ao cancelar.', 'error');
+}
+
+// ── HISTORY ───────────────────────────────────────────────────────────────
+async function loadHistory() {
+  const r = await fetch(`${API}/api/history?limit=200`);
+  const data = await r.json();
+
+  const closed = data.filter(d => d.status === 'closed');
+  const cancelled = data.filter(d => d.status === 'cancelled');
+  const totalKm = closed.reduce((s, d) => s + (d.km_driven || 0), 0);
+
+  document.getElementById('stats-row').innerHTML = `
+    <div class="stat-card"><div class="stat-label">Utilizações</div><div class="stat-value">${closed.length}</div></div>
+    <div class="stat-card"><div class="stat-label">Cancelamentos</div><div class="stat-value">${cancelled.length}</div></div>
+    <div class="stat-card"><div class="stat-label">KM registrado</div><div class="stat-value">${totalKm.toFixed(0)}</div></div>
+  `;
+
+  const tbody = document.getElementById('hist-body');
+  if (!data.length) {
+    tbody.innerHTML = `<tr><td colspan="6" style="text-align:center;color:var(--muted);padding:40px">Nenhum registro encontrado.</td></tr>`;
+    return;
+  }
+  tbody.innerHTML = data.map(res => {
+    const s = new Date(res.start_dt).toLocaleString('pt-BR');
+    const e = new Date(res.end_dt).toLocaleString('pt-BR');
+    const badge = res.status === 'closed'
+      ? '<span class="badge badge-closed">Encerrada</span>'
+      : '<span class="badge badge-cancelled">Cancelada</span>';
+    return `<tr>
+      <td>${res.employee_name}</td>
+      <td>${s}</td>
+      <td>${e}</td>
+      <td>${res.destination || '—'}</td>
+      <td>${res.km_driven != null ? res.km_driven + ' km' : '—'}</td>
+      <td>${badge}</td>
+    </tr>`;
+  }).join('');
+}
+
+// ── DETAIL MODAL ──────────────────────────────────────────────────────────
+async function showDetail(id) {
+  const r = await fetch(`${API}/api/reservations/${id}`);
+  const res = await r.json();
+  document.getElementById('detail-name').textContent = res.employee_name;
+  const s = new Date(res.start_dt).toLocaleString('pt-BR');
+  const e = new Date(res.end_dt).toLocaleString('pt-BR');
+  document.getElementById('detail-body').innerHTML = `
+    <div>📅 <strong>Saída:</strong> ${s}</div>
+    <div>🏁 <strong>Devolução:</strong> ${e}</div>
+    ${res.destination ? `<div>📍 <strong>Destino:</strong> ${res.destination}</div>` : ''}
+    ${res.notes ? `<div>📝 <strong>Obs:</strong> ${res.notes}</div>` : ''}
+  `;
+  openModal('detail-modal');
+}
+
+// ── INIT ──────────────────────────────────────────────────────────────────
+initCalendar();
+loadCalendar();
+refreshStatus();
+setInterval(refreshStatus, 30000);
+</script>
+</body>
+</html>
